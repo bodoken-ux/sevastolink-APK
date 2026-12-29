@@ -1,0 +1,7 @@
+Mete en esta carpeta los dos archivos de audio que usa app.js:
+
+  1) soundreality-tape-cassette-insert-172758.mp3
+  2) cassette-player-button.mp3
+
+Sin ellos la app arranca igual, pero no sonaran el cassette ni el teclado.
+Importante: subelos a GitHub, si no, no estaran dentro de la APK.

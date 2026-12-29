@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>SEVASTOLINK - LM-LINK DATA SYSTEMS</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="crt-overlay"></div>
+
+<div id="save-screen-ui">
+    <div id="save-top-bar">
+        <div class="top-left">
+            <div class="save-red-dot"></div>
+            <span>LM-LINK REGISTRATION SYSTEM</span>
+        </div>
+        <div class="top-right" id="save-date">-- --- 2137</div>
+    </div>
+
+    <div id="save-middle-section">
+        <div id="save-main-panel">
+            <div class="save-corner-info top-right">
+                <p>PLAYER INFORMATION:</p>
+                <p class="highlight" id="save-player-name"></p>
+                <p class="highlight" id="save-player-id"></p>
+            </div>
+            <div class="save-corner-info bottom-left">
+                <p>DATE INFORMATION:</p>
+                <p class="highlight" id="save-panel-date"></p>
+                <p class="highlight" id="save-panel-time"></p>
+            </div>
+            <div id="save-center-content">
+                <h1 class="save-title">EMERGENCY REGISTRATION</h1>
+                <p id="save-status-text">INSERTE TARJETA DE DATOS</p>
+            </div>
+        </div>
+        
+        <div id="save-lights-column">
+            <div class="save-light" id="sl-1"></div>
+            <div class="save-light" id="sl-2"></div>
+            <div class="save-light" id="sl-3"></div>
+        </div>
+    </div>
+
+    <div id="save-bottom-bar">
+        <span>(C) LM-LINK DATA SYSTEMS v4.0</span>
+        <span class="seegson-tag">SEEGSON</span>
+        <span class="warning-tag">LA SEVASTOPOL ES UN LUGAR SEGURO.</span>
+    </div>
+</div>
+
+<div id="global-chat-box">
+    <div id="global-chat-header" onclick="this.parentElement.classList.toggle('minimized')">
+        <span>[ RADIO GLOBAL - 60S ] <span style="font-size:0.8em">▼▲</span></span>
+        <span id="my-user-id">SINTONIZANDO...</span>
+    </div>
+    <div id="global-chat-messages"></div>
+    <form id="global-chat-input-area-global">
+        <input type="text" id="global-chat-input-global" placeholder="ENVIAR MENSAJE..." autocomplete="off">
+    </form>
+</div>
+
+<div id="pre-boot">
+    <button class="start-btn" onclick="startBootSequence()">[ INICIAR SEVASTOLINK ]</button>
+</div>
+
+<div id="sign-in-screen">
+    <div class="sign-in-box">SIGN IN</div>
+</div>
+
+<div id="boot-screen">
+    <div id="boot-logo-container">
+        <div id="boot-logo">SEVASTOLINK</div>
+        <div id="boot-sub">AN LM-LINK PRODUCT</div>
+    </div>
+    <div id="loading-bar-container">
+        <div id="loading-bar-fill"></div>
+    </div>
+    <div id="boot-footer">(C) LM-LINK DATA SYSTEMS</div>
+</div>
+
+<div id="main-ui">
+    <header>
+        <span>SYS.ADMIN // SEVASTOLINK v4.0</span>
+        <span class="apollo-logo">APOLLO</span>
+        <span id="clock">SINCRONIZANDO FECHA...</span>
+    </header>
+
+    <div class="nav-controls">
+        <button class="btn" onclick="goBack()">[ ATRÁS ]</button>
+        <span id="current-path" style="margin-left: 20px;">RAÍZ /</span>
+    </div>
+
+    <div id="content-grid">
+        <div id="file-list"></div>
+        <div id="viewer">
+            <div id="display-content">
+                <h1>BIENVENIDO AL SISTEMA</h1>
+                <p class="data-text cursor-blink" id="main-text-display"></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import { getDatabase, ref, push, set, onChildAdded, onChildRemoved, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAY_HKEkUVHOQB-maE0L8OvsSrHQGSE8J4",
+      authDomain: "chatapollo-dfde2.firebaseapp.com",
+      databaseURL: "https://chatapollo-dfde2-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "chatapollo-dfde2",
+      storageBucket: "chatapollo-dfde2.firebasestorage.app",
+      messagingSenderId: "761109859643",
+      appId: "1:761109859643:web:ef9d6522ab1b8860a87b1e"
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const myUserId = "USER_" + Math.floor(Math.random() * 9000 + 1000);
+        document.getElementById('my-user-id').innerText = myUserId;
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            const db = getDatabase(app);
+            const chatRef = ref(db, 'comunicaciones_globales');
+
+            const form = document.getElementById('global-chat-input-area-global');
+            const input = document.getElementById('global-chat-input-global');
+            const messagesDiv = document.getElementById('global-chat-messages');
+
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (input.value.trim() !== '') {
+                    const nuevoMensajeRef = push(chatRef);
+                    set(nuevoMensajeRef, { user: myUserId, text: input.value.trim().toUpperCase(), timestamp: Date.now() });
+                    setTimeout(() => { remove(nuevoMensajeRef); }, 60000);
+                    input.value = '';
+                }
+            });
+
+            onChildAdded(chatRef, (snapshot) => {
+                const data = snapshot.val();
+                const msgKey = snapshot.key;
+                const edad = Date.now() - data.timestamp;
+                if (edad >= 60000) return;
+
+                const msgEl = document.createElement('div');
+                msgEl.className = 'global-msg';
+                msgEl.id = 'msg-' + msgKey;
+
+                if (data.user === myUserId) {
+                    msgEl.innerHTML = `<span class="mi-nombre">${data.user}:</span> ${data.text}`;
+                } else {
+                    msgEl.innerHTML = `<span class="otro-nombre">${data.user}:</span> ${data.text}`;
+                    if (typeof playKeySound === "function") playKeySound();
+                }
+
+                messagesDiv.appendChild(msgEl);
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+                setTimeout(() => {
+                    if (msgEl.parentNode) {
+                        msgEl.style.opacity = '0';
+                        setTimeout(() => msgEl.remove(), 500);
+                    }
+                }, 60000 - edad);
+            });
+
+            onChildRemoved(chatRef, (snapshot) => {
+                const el = document.getElementById('msg-' + snapshot.key);
+                if (el) { el.style.opacity = '0'; setTimeout(() => el.remove(), 500); }
+            });
+        } catch (error) {
+            console.warn("[SEVASTOLINK] Modulo de comunicaciones globales offline.");
+            document.getElementById('global-chat-messages').innerHTML = "<div class='global-msg' style='color:#ff3333;'>[ERROR DE RED] COMUNICACIONES CAIDAS.</div>";
+            document.getElementById('global-chat-input-global').disabled = true;
+        }
+    });
+    </script>
+</body>
+</html>
