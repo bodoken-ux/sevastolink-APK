@@ -51,17 +51,6 @@
     </div>
 </div>
 
-<div id="global-chat-box">
-    <div id="global-chat-header" onclick="this.parentElement.classList.toggle('minimized')">
-        <span>[ RADIO GLOBAL - 60S ] <span style="font-size:0.8em">▼▲</span></span>
-        <span id="my-user-id">SINTONIZANDO...</span>
-    </div>
-    <div id="global-chat-messages"></div>
-    <form id="global-chat-input-area-global">
-        <input type="text" id="global-chat-input-global" placeholder="ENVIAR MENSAJE..." autocomplete="off">
-    </form>
-</div>
-
 <div id="pre-boot">
     <button class="start-btn" onclick="startBootSequence()">[ INICIAR SEVASTOLINK ]</button>
 </div>
@@ -107,82 +96,5 @@
 <script src="data.js"></script>
 <script src="app.js"></script>
 
-
-<script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-    import { getDatabase, ref, push, set, onChildAdded, onChildRemoved, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyAY_HKEkUVHOQB-maE0L8OvsSrHQGSE8J4",
-      authDomain: "chatapollo-dfde2.firebaseapp.com",
-      databaseURL: "https://chatapollo-dfde2-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "chatapollo-dfde2",
-      storageBucket: "chatapollo-dfde2.firebasestorage.app",
-      messagingSenderId: "761109859643",
-      appId: "1:761109859643:web:ef9d6522ab1b8860a87b1e"
-    };
-
-    document.addEventListener("DOMContentLoaded", () => {
-        const myUserId = "USER_" + Math.floor(Math.random() * 9000 + 1000);
-        document.getElementById('my-user-id').innerText = myUserId;
-
-        try {
-            const app = initializeApp(firebaseConfig);
-            const db = getDatabase(app);
-            const chatRef = ref(db, 'comunicaciones_globales');
-
-            const form = document.getElementById('global-chat-input-area-global');
-            const input = document.getElementById('global-chat-input-global');
-            const messagesDiv = document.getElementById('global-chat-messages');
-
-            form.addEventListener('submit', (e) => {
-                e.preventDefault();
-                if (input.value.trim() !== '') {
-                    const nuevoMensajeRef = push(chatRef);
-                    set(nuevoMensajeRef, { user: myUserId, text: input.value.trim().toUpperCase(), timestamp: Date.now() });
-                    setTimeout(() => { remove(nuevoMensajeRef); }, 60000);
-                    input.value = '';
-                }
-            });
-
-            onChildAdded(chatRef, (snapshot) => {
-                const data = snapshot.val();
-                const msgKey = snapshot.key;
-                const edad = Date.now() - data.timestamp;
-                if (edad >= 60000) return;
-
-                const msgEl = document.createElement('div');
-                msgEl.className = 'global-msg';
-                msgEl.id = 'msg-' + msgKey;
-
-                if (data.user === myUserId) {
-                    msgEl.innerHTML = `<span class="mi-nombre">${data.user}:</span> ${data.text}`;
-                } else {
-                    msgEl.innerHTML = `<span class="otro-nombre">${data.user}:</span> ${data.text}`;
-                    if (typeof playKeySound === "function") playKeySound();
-                }
-
-                messagesDiv.appendChild(msgEl);
-                messagesDiv.scrollTop = messagesDiv.scrollHeight;
-
-                setTimeout(() => {
-                    if (msgEl.parentNode) {
-                        msgEl.style.opacity = '0';
-                        setTimeout(() => msgEl.remove(), 500);
-                    }
-                }, 60000 - edad);
-            });
-
-            onChildRemoved(chatRef, (snapshot) => {
-                const el = document.getElementById('msg-' + snapshot.key);
-                if (el) { el.style.opacity = '0'; setTimeout(() => el.remove(), 500); }
-            });
-        } catch (error) {
-            console.warn("[SEVASTOLINK] Modulo de comunicaciones globales offline.");
-            document.getElementById('global-chat-messages').innerHTML = "<div class='global-msg' style='color:#ff3333;'>[ERROR DE RED] COMUNICACIONES CAIDAS.</div>";
-            document.getElementById('global-chat-input-global').disabled = true;
-        }
-    });
-    </script>
 </body>
 </html>
