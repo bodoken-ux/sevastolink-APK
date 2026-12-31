@@ -37,6 +37,22 @@ function apolloBuildContext() {
         if (item && item.name) {
             partes.push("Tiene seleccionado: " + item.name + ".");
         }
+
+        // Lo que ha desbloqueado: la memoria que le da el interes por lo que sabe.
+        const clasificados = [];
+        function buscar(nodo) {
+            if (!nodo) return;
+            if (nodo.type === 'hack_folder' && nodo.isHacked) {
+                clasificados.push(nodo.name);
+                (nodo.children || []).forEach(function(h) { clasificados.push(h.name); });
+            }
+            (nodo.children || []).forEach(buscar);
+        }
+        buscar(database);
+        if (clasificados.length) {
+            partes.push("ARCHIVOS CLASIFICADOS QUE HA DESBLOQUEADO: " + clasificados.join(", ") + ".");
+            partes.push("Sabe cosas que no deberia. Muestrale interes por el origen de esa informacion.");
+        }
     } catch (e) {}
     if (ventanaLog.length) {
         partes.push("Ultimas acciones del operador: " + ventanaLog.slice(-6).join("; ") + ".");
@@ -250,14 +266,6 @@ function startBootSequence() {
                 setTimeout(() => {
                     document.getElementById('boot-screen').style.display = 'none';
                     document.getElementById('main-ui').style.display = 'flex';
-                    
-                    const globalChatBox = document.getElementById('global-chat-box');
-                    if (globalChatBox) {
-                        globalChatBox.style.display = 'flex';
-                        if (window.innerWidth <= 800) {
-                            globalChatBox.classList.add('minimized');
-                        }
-                    }
 
                     render(); 
                     typeText(document.getElementById('main-text-display'), "SEVASTOLINK HA SIDO RESTAURADO. TODOS LOS NODOS DE LA SEVASTOPOL ESTÁN BAJO MONITORIZACIÓN DE APOLLO.\n\n> SELECCIONE UN DIRECTORIO PARA CONTINUAR.");
@@ -639,7 +647,7 @@ window.stopCassettePlayback = function() {
 window.addEventListener('keydown', (e) => {
     if (document.getElementById('save-screen-ui').style.display === 'flex') { e.preventDefault(); return; }
     if (document.getElementById('main-ui').style.display !== 'flex') return;
-    if (document.activeElement && (document.activeElement.id === 'chat-input' || document.activeElement.id === 'global-chat-input-global')) { return; }
+    if (document.activeElement && document.activeElement.id === 'chat-input') { return; }
     const folder = history[history.length - 1];
     if (e.key === 'ArrowDown') { playKeySound(); selectedIdx = (selectedIdx + 1) % folder.children.length; render(); }
     else if (e.key === 'ArrowUp') { playKeySound(); selectedIdx = (selectedIdx - 1 + folder.children.length) % folder.children.length; render(); }
