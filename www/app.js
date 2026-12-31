@@ -9,6 +9,45 @@ let history = [database];
 let selectedIdx = 0;
 let typingInterval = null; 
 
+// ===================================================================
+// ENLACE CON EL NUCLEO APOLLO (Cloudflare Worker + Gemini)
+// ===================================================================
+const APOLLO_ENDPOINT = "https://tiny-bar-2762.bodoken1991.workers.dev";
+
+// APOLLO sabe donde estas y que has estado mirando.
+// No es IA: es lo que la terminal ya tiene en memoria.
+const ventanaLog = [];
+let apolloSesionInicio = Date.now();
+
+function apolloRegistrar(accion) {
+    ventanaLog.push(accion);
+    if (ventanaLog.length > 30) ventanaLog.shift();
+}
+
+function apolloBuildContext() {
+    const partes = [];
+    try {
+        const carpeta = history[history.length - 1];
+        if (carpeta && carpeta.name) {
+            partes.push("El operador esta ahora en la carpeta: " + carpeta.name + ".");
+        }
+        const ruta = history.map(function(h) { return h.name; }).join(" > ");
+        if (ruta) partes.push("Ruta de navegacion: " + ruta + ".");
+        const item = carpeta && carpeta.children ? carpeta.children[selectedIdx] : null;
+        if (item && item.name) {
+            partes.push("Tiene seleccionado: " + item.name + ".");
+        }
+    } catch (e) {}
+    if (ventanaLog.length) {
+        partes.push("Ultimas acciones del operador: " + ventanaLog.slice(-6).join("; ") + ".");
+    }
+    const minutos = Math.floor((Date.now() - apolloSesionInicio) / 60000);
+    if (minutos >= 1) {
+        partes.push("Lleva " + minutos + " minuto(s) conectado a la terminal.");
+    }
+    return partes.join(" ");
+}
+
 // --- VARIABLES Y LÓGICA DE VOZ MASCULINA (ESTILO ULTRÓN) ---
 let apolloMuted = false;
 let apolloVoice = null;
@@ -269,6 +308,7 @@ function render() {
 }
 
 function openItem(item) {
+    apolloRegistrar('abrio ' + item.name + ' (' + item.type + ')');
     if (alienMoveInterval) clearInterval(alienMoveInterval);
     if (hackAnimId) cancelAnimationFrame(hackAnimId);
     document.getElementById('save-screen-ui').style.display = 'none';
@@ -372,7 +412,7 @@ function initHackingMinigame(item) {
             cancelAnimationFrame(hackAnimId); playHackSuccessSound();
             document.getElementById('hack-msg').style.color = 'var(--bright-glow)';
             document.getElementById('hack-msg').innerText = "ACCESO CONCEDIDO.";
-            item.isHacked = true; setTimeout(() => { openItem(item); }, 1000);
+            item.isHacked = true; apolloRegistrar('DESBLOQUEO el archivo clasificado ' + item.name); setTimeout(() => { openItem(item); }, 1000);
         } else {
             playHackFailSound(); document.getElementById('hack-msg').style.color = 'var(--w-red)';
             document.getElementById('hack-msg').innerText = "FALLO DE SEGURIDAD. INTÉNTALO DE NUEVO.";
@@ -440,19 +480,33 @@ async function processChatInput() {
     } else {
         apolloHistory.push({ role: "user", parts: [{ text: text }] });
         const loadingId = appendLoadingMessage("[PROCESANDO SOLICITUD EN EL NÚCLEO APOLLO...]");
-        // [APK OFFLINE] Nucleo APOLLO en modo local: sin red.
-        // El enlace a la IA remota (Netlify/Gemini) esta desactivado en esta version.
-        // Se usan respuestas locales del nucleo para mantener la atmosfera.
-        {
-            const reply = apolloLocalReply(text);
-            if (reply) {
-                apolloHistory.push({ role: "model", parts: [{ text: reply }] });
-                removeMessage(loadingId);
-                appendApolloMessage("APOLLO: " + reply);
+        // --- ENLACE CON EL NUCLEO APOLLO (Gemini via Cloudflare) ---
+        try {
+            const respuesta = await fetch(APOLLO_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    history: apolloHistory,
+                    context: apolloBuildContext()
+                })
+            });
+
+            if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+
+            const datos = await respuesta.json();
+            removeMessage(loadingId);
+
+            if (datos && datos.reply) {
+                apolloHistory.push({ role: "model", parts: [{ text: datos.reply }] });
+                appendApolloMessage(datos.reply);
             } else {
-                removeMessage(loadingId); apolloHistory.pop();
-                appendApolloMessage("[NUCLEO LOCAL] ENLACE EXTERNO NO DISPONIBLE.\nAPOLLO OPERA SIN CONEXION AL MAINFRAME DE WEYLAND-YUTANI.");
+                apolloHistory.pop();
+                appendApolloMessage("[ERROR DE SINTAXIS] RESPUESTA VACIA DEL NUCLEO.");
             }
+        } catch (error) {
+            console.warn('[APOLLO] Enlace no disponible:', error);
+            removeMessage(loadingId); apolloHistory.pop();
+            appendApolloMessage("ENLACE CON EL MAINFRAME NO DISPONIBLE.\nAPOLLO OPERA EN MODO LOCAL SIN ACCESO A LA RED DE SEEGSON.");
         }
     }
 }
