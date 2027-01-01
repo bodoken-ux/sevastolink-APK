@@ -55,7 +55,7 @@ const database = {
                 { name: "USCSS TORRENS", type: "file", img: "https://th.bing.com/th/id/OIP.bBYyJHx7YVUBvGI5PbNdbwHaEK?w=303&h=180&c=7&r=0&o=5&pid=1.7", desc: "IDENTIFICACIÓN: NAVE MENSAJERA CLASE M\nCapitán Diane Verlaine. Fletada por Weyland-Yutani para localizar la caja negra de la Nostromo." }
             ]
         },
-        { name: "PERSONAJES", type: "folder", children: [
+        { name: "PERSONAJES", type: "hack_folder", isHacked: false, children: [
                 { name: "ALIEN (EL ACECHADOR)", type: "file", img: "https://cdn.mos.cms.futurecdn.net/vFX4P2CG9kYghXxM2vGJE6-1200-80.jpg", desc: "IDENTIFICACIÓN: ORGANISMO DESCONOCIDO\nOrganismo extremadamente hostil. No se puede razonar con él." },
                 { name: "AMANDA RIPLEY", type: "file", img: "https://www.doblajevideojuegos.es/img-doblajes/doblaje_15540.jpg", desc: "IDENTIFICACIÓN: INGENIERA (WEYLAND-YUTANI)\nHija de Ellen Ripley. En busca de respuestas sobre la Nostromo." },
                 { name: "AXEL", type: "file", img: "https://i.pinimg.com/736x/0e/45/89/0e458925539cdbc95b667e98e924296b.jpg", desc: "IDENTIFICACIÓN: SUPERVIVIENTE CIVIL\nResidente de la Sevastopol. Conoce los conductos de ventilación." },
@@ -70,7 +70,7 @@ const database = {
                 { name: "WAITS", type: "file", img: "https://www.imfdb.org/images/thumb/9/94/AI-revolverh.jpg/600px-AI-revolverh.jpg", desc: "IDENTIFICACIÓN: MARISCAL COLONIAL\nJefe de seguridad de la estación Sevastopol. Trata de mantener el orden." }
             ]
         },
-        { name: "TERMINAL_LOGS", type: "folder", children: [
+        { name: "TERMINAL_LOGS", type: "hack_folder", isHacked: false, children: [
                 { name: "ALERTA_APOLLO", type: "text", content: ">> AVISO DEL SISTEMA APOLLO:\n\nHe bloqueado todas las comunicaciones externas para proteger los intereses de la Compañía.\nNadie debe abandonar la Sevastopol bajo ninguna circunstancia." },
                 { name: "REPORTE_WAITS_01", type: "text", content: ">> LOG DE AUDIO TRANSCRITO // MARISCAL WAITS:\n\nA todos los residentes: Rige la ley marcial en la estación. \nPermanezcan en sus áreas de tránsito. No se acerquen al sector médico ni a los niveles inferiores. \nCualquier acto de pillaje será castigado severamente. \nEl equipo de seguridad está trabajando para contener la 'amenaza'. Mantengan la calma." },
                 { name: "DIARIO_JULIA_JONES", type: "text", content: ">> DIARIO PERSONAL // JULIA JONES (PERIODISTA):\n\nHan cerrado el espaciopuerto. Nadie entra, nadie sale. \nDicen que es un problema de los reactores, pero la gente... la gente está desapareciendo. \nHay manchas de sangre en los conductos de ventilación del nivel 3. \nAlguien trajo algo a bordo de esta estación, y Seegson está intentando encubrirlo." },

@@ -37,22 +37,6 @@ function apolloBuildContext() {
         if (item && item.name) {
             partes.push("Tiene seleccionado: " + item.name + ".");
         }
-
-        // Lo que ha desbloqueado: la memoria que le da el interes por lo que sabe.
-        const clasificados = [];
-        function buscar(nodo) {
-            if (!nodo) return;
-            if (nodo.type === 'hack_folder' && nodo.isHacked) {
-                clasificados.push(nodo.name);
-                (nodo.children || []).forEach(function(h) { clasificados.push(h.name); });
-            }
-            (nodo.children || []).forEach(buscar);
-        }
-        buscar(database);
-        if (clasificados.length) {
-            partes.push("ARCHIVOS CLASIFICADOS QUE HA DESBLOQUEADO: " + clasificados.join(", ") + ".");
-            partes.push("Sabe cosas que no deberia. Muestrale interes por el origen de esa informacion.");
-        }
     } catch (e) {}
     if (ventanaLog.length) {
         partes.push("Ultimas acciones del operador: " + ventanaLog.slice(-6).join("; ") + ".");
@@ -266,7 +250,16 @@ function startBootSequence() {
                 setTimeout(() => {
                     document.getElementById('boot-screen').style.display = 'none';
                     document.getElementById('main-ui').style.display = 'flex';
+                    
+                    const globalChatBox = document.getElementById('global-chat-box');
+                    if (globalChatBox) {
+                        globalChatBox.style.display = 'flex';
+                        if (window.innerWidth <= 800) {
+                            globalChatBox.classList.add('minimized');
+                        }
+                    }
 
+                    programarRegistroAleatorio();
                     render(); 
                     typeText(document.getElementById('main-text-display'), "SEVASTOLINK HA SIDO RESTAURADO. TODOS LOS NODOS DE LA SEVASTOPOL ESTÁN BAJO MONITORIZACIÓN DE APOLLO.\n\n> SELECCIONE UN DIRECTORIO PARA CONTINUAR.");
                 }, 500); 
@@ -316,7 +309,13 @@ function render() {
 }
 
 function openItem(item) {
-    apolloRegistrar('abrio ' + item.name + ' (' + item.type + ')');
+    // Cada accion hace ruido: el organismo lo nota.
+    let ruido = 4;
+    if (item.type === 'folder' || item.type === 'hack_folder') ruido = 10;
+    if (item.type === 'text') ruido = 14;
+    if (item.type === 'map') ruido = 6;
+    if (item.type === 'audio') ruido = 18;
+    alienRegistrar('abrio ' + item.name + ' (' + item.type + ')', ruido);
     if (alienMoveInterval) clearInterval(alienMoveInterval);
     if (hackAnimId) cancelAnimationFrame(hackAnimId);
     document.getElementById('save-screen-ui').style.display = 'none';
@@ -334,6 +333,30 @@ function openItem(item) {
     } else {
         showContent(item);
     }
+}
+
+// --- REGISTRO DE EMERGENCIA ALEATORIO ---
+// En Isolation el sistema te interrumpe sin avisar. Igual que aqui.
+let saveAleatorioActivo = false;
+
+function programarRegistroAleatorio() {
+    if (saveAleatorioActivo) return;
+    saveAleatorioActivo = true;
+    const espera = 120000 + Math.random() * 240000; // entre 2 y 6 minutos
+    setTimeout(() => {
+        const saveUI = document.getElementById('save-screen-ui');
+        const mainUI = document.getElementById('main-ui');
+        const visible = saveUI && saveUI.style.display === 'flex';
+        const enChat = document.getElementById('chat-input');
+        const escribiendo = enChat && document.activeElement === enChat;
+        // No interrumpe si ya esta en pantalla o si estas escribiendo a APOLLO
+        if (!visible && !escribiendo && mainUI && mainUI.style.display === 'flex') {
+            alienAlterar(25);
+            triggerSaveSequence();
+        }
+        saveAleatorioActivo = false;
+        programarRegistroAleatorio();
+    }, espera);
 }
 
 function triggerSaveSequence() {
@@ -420,7 +443,7 @@ function initHackingMinigame(item) {
             cancelAnimationFrame(hackAnimId); playHackSuccessSound();
             document.getElementById('hack-msg').style.color = 'var(--bright-glow)';
             document.getElementById('hack-msg').innerText = "ACCESO CONCEDIDO.";
-            item.isHacked = true; apolloRegistrar('DESBLOQUEO el archivo clasificado ' + item.name); setTimeout(() => { openItem(item); }, 1000);
+            item.isHacked = true; alienAlterar(45); apolloRegistrar('DESBLOQUEO el archivo clasificado ' + item.name); setTimeout(() => { openItem(item); }, 1000);
         } else {
             playHackFailSound(); document.getElementById('hack-msg').style.color = 'var(--w-red)';
             document.getElementById('hack-msg').innerText = "FALLO DE SEGURIDAD. INTÉNTALO DE NUEVO.";
@@ -572,19 +595,51 @@ function goBack() {
     }
 }
 
+// --- NIVEL DE RUIDO / TENSIÓN DEL ORGANISMO ---
+// Sube cuando haces cosas ruidosas, baja solo con el tiempo.
+let alienTension = 0;
+let alienPosX = 50, alienPosY = 50;
+
+function alienAlterar(cantidad) {
+    alienTension = Math.max(0, Math.min(100, alienTension + cantidad));
+}
+
 function startAlienTracker() {
     const tracker = document.getElementById('alien-tracker');
     if (!tracker) return;
-    let currentX = 50; let currentY = 50;
     if (alienMoveInterval) clearInterval(alienMoveInterval);
+
     alienMoveInterval = setInterval(() => {
-        let targetX = currentX + (Math.random() * 20 - 10);
-        let targetY = currentY + (Math.random() * 20 - 10);
-        targetX = Math.max(10, Math.min(90, targetX));
-        targetY = Math.max(10, Math.min(90, targetY));
-        currentX = targetX; currentY = targetY;
-        tracker.style.left = `${currentX}%`; tracker.style.top = `${currentY}%`;
-    }, 2000); 
+        // Se calma solo: 1.5 puntos por segundo de tension
+        alienTension = Math.max(0, alienTension - 1.5);
+
+        // El organismo se orienta hacia el ruido. Cuanto mas ruido, mas rapido.
+        const idxObjetivoX = 50 + (Math.random() * 8 - 4);
+        const idxObjetivoY = 50 + (Math.random() * 8 - 4);
+        const atraccion = alienTension / 100;
+        const objetivoX = idxObjetivoX + (alienPosX - idxObjetivoX) * atraccion * 0.94;
+        const objetivoY = idxObjetivoY + (alienPosY - idxObjetivoY) * atraccion * 0.94;
+
+        const paso = 2 + atraccion * 10;
+        alienPosX += (objetivoX - alienPosX) * (paso / 100);
+        alienPosY += (objetivoY - alienPosY) * (paso / 100);
+
+        alienPosX = Math.max(8, Math.min(92, alienPosX));
+        alienPosY = Math.max(8, Math.min(92, alienPosY));
+
+        tracker.style.left = alienPosX + '%';
+        tracker.style.top = alienPosY + '%';
+
+        // El punto late mas rapido con la tension
+        const dot = tracker.querySelector('.map-alien-dot');
+        if (dot) dot.style.animationDuration = (1.6 - atraccion * 1.1).toFixed(2) + 's';
+    }, 700);
+}
+
+// Registra lo que hace el operador y alimenta la tension.
+function alienRegistrar(accion, ruido) {
+    alienAlterar(ruido);
+    apolloRegistrar(accion);
 }
 
 function initMapInteractive() {
@@ -596,9 +651,45 @@ function initMapInteractive() {
         container.style.transform = `translate(${mapCurrentX}px, ${mapCurrentY}px) scale(${mapZoom})`;
         coordDisplay.innerText = `X: ${Math.round(mapCurrentX)} // Y: ${Math.round(mapCurrentY)}`;
     };
-    viewport.addEventListener('mousedown', (e) => { mapDragging = true; mapStartX = e.clientX - mapCurrentX; mapStartY = e.clientY - mapCurrentY; viewport.style.cursor = 'grabbing'; });
-    viewport.addEventListener('mousemove', (e) => { if(!mapDragging) return; e.preventDefault(); mapCurrentX = e.clientX - mapStartX; mapCurrentY = e.clientY - mapStartY; updateTransform(); });
-    window.addEventListener('mouseup', () => { mapDragging = false; if(viewport) viewport.style.cursor = 'grab'; });
+    // --- ARRASTRE: sirve para dedo Y raton (pointer events) ---
+    let pinchDist = 0;
+    viewport.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch' && e.isPrimary === false) return;
+        mapDragging = true;
+        mapStartX = e.clientX - mapCurrentX;
+        mapStartY = e.clientY - mapCurrentY;
+        viewport.style.cursor = 'grabbing';
+        try { viewport.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    viewport.addEventListener('pointermove', (e) => {
+        if(!mapDragging) return;
+        e.preventDefault();
+        mapCurrentX = e.clientX - mapStartX;
+        mapCurrentY = e.clientY - mapStartY;
+        updateTransform();
+    });
+    const soltarMapa = () => { mapDragging = false; if(viewport) viewport.style.cursor = 'grab'; };
+    viewport.addEventListener('pointerup', soltarMapa);
+    viewport.addEventListener('pointercancel', soltarMapa);
+    viewport.addEventListener('pointerleave', () => { if (mapDragging) soltarMapa(); });
+
+    // --- PELLIZCO PARA ZOOM (dos dedos) ---
+    viewport.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 2) return;
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if (pinchDist > 0) {
+            mapZoom *= dist / pinchDist;
+            mapZoom = Math.min(Math.max(0.5, mapZoom), 3);
+            updateTransform();
+        }
+        pinchDist = dist;
+    }, { passive: false });
+    viewport.addEventListener('touchend', () => { pinchDist = 0; });
+
+    // --- RUEDA DEL RATON (escritorio) ---
     viewport.addEventListener('wheel', (e) => { e.preventDefault(); mapZoom += e.deltaY * -0.002; mapZoom = Math.min(Math.max(0.5, mapZoom), 3); updateTransform(); });
     startAlienTracker();
 }
@@ -647,7 +738,7 @@ window.stopCassettePlayback = function() {
 window.addEventListener('keydown', (e) => {
     if (document.getElementById('save-screen-ui').style.display === 'flex') { e.preventDefault(); return; }
     if (document.getElementById('main-ui').style.display !== 'flex') return;
-    if (document.activeElement && document.activeElement.id === 'chat-input') { return; }
+    if (document.activeElement && (document.activeElement.id === 'chat-input' || document.activeElement.id === 'global-chat-input-global')) { return; }
     const folder = history[history.length - 1];
     if (e.key === 'ArrowDown') { playKeySound(); selectedIdx = (selectedIdx + 1) % folder.children.length; render(); }
     else if (e.key === 'ArrowUp') { playKeySound(); selectedIdx = (selectedIdx - 1 + folder.children.length) % folder.children.length; render(); }
@@ -656,12 +747,35 @@ window.addEventListener('keydown', (e) => {
     else if (e.key === ' ') { if(document.querySelector('.hack-btn')) { e.preventDefault(); attemptHack(); } }
 });
 
+// --- RELOJ DE LA ESTACION: 2137, avanza de verdad ---
+// Arranca en una fecha fija de la ficcion y corre en tiempo real.
+const ESTACION_FECHA = new Date(Date.UTC(2137, 10, 14, 6, 42, 0)); // 14 NOV 2137, 06:42
+const ESTACION_EPOCA_REAL = Date.now();
+const MESES_ESTACION = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
+
 function actualizarReloj() {
-    const now = new Date(); const day = String(now.getDate()).padStart(2, '0');
-    const months = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
-    const month = months[now.getMonth()]; const timeString = now.toLocaleTimeString('es-ES', { hour12: false });
+    const transcurrido = Date.now() - ESTACION_EPOCA_REAL;
+    const t = new Date(ESTACION_FECHA.getTime() + transcurrido);
+
+    const dia = String(t.getUTCDate()).padStart(2, '0');
+    const mes = MESES_ESTACION[t.getUTCMonth()];
+    const hh = String(t.getUTCHours()).padStart(2, '0');
+    const mm = String(t.getUTCMinutes()).padStart(2, '0');
+    const ss = String(t.getUTCSeconds()).padStart(2, '0');
+
     const clockEl = document.getElementById('clock');
-    if (clockEl) { clockEl.innerText = `${day} ${month} 2137 // ${timeString}`; }
-    setTimeout(actualizarReloj, 1000 - now.getMilliseconds());
+    if (clockEl) {
+        clockEl.innerText = `${dia} ${mes} 2137 // ${hh}:${mm}:${ss}`;
+    }
+
+    // Tambien alimenta el reloj de la pantalla de registro
+    const sd = document.getElementById('save-date');
+    if (sd) sd.innerText = `${dia} ${mes} 2137`;
+    const spd = document.getElementById('save-panel-date');
+    if (spd) spd.innerText = `FECHA: ${dia} ${mes} 2137`;
+    const spt = document.getElementById('save-panel-time');
+    if (spt) spt.innerText = `HORA: ${hh}:${mm}:${ss}`;
+
+    setTimeout(actualizarReloj, 1000 - (Date.now() % 1000));
 }
 actualizarReloj();
